@@ -1,0 +1,6 @@
+{
+  "name": "EduSphere",
+  "description": "Smart Learning Platform for Class 1-12 students across CBSE, ICSE, RBSE, UP Board, and State Boards with dynamic curriculum, quizzes, progress tracking, AI study tutor, and admin tools.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

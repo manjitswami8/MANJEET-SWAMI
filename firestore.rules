@@ -1,0 +1,388 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global Primitives ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'manjitswami8@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidHttpsUrl(url) {
+      return url is string && url.size() <= 500 &&
+        (url.size() == 0 || url.matches('^https://[^\\s]+$'));
+    }
+
+    // ---- Entity Validation Helpers ----
+
+    function isValidStudentProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+        data.boardId is string && data.boardId.size() >= 1 && data.boardId.size() <= 64 &&
+        data.classLevel is int && data.classLevel >= 1 && data.classLevel <= 12 &&
+        data.medium in ['English', 'Hindi', 'Bilingual'] &&
+        (!('selectedSubjectIds' in data) || (data.selectedSubjectIds is list && data.selectedSubjectIds.size() <= 20 && (data.selectedSubjectIds.size() == 0 || data.selectedSubjectIds[0] is string))) &&
+        data.dailyGoalMinutes is int && data.dailyGoalMinutes >= 10 && data.dailyGoalMinutes <= 480 &&
+        data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650 &&
+        data.darkThemeMode in ['SYSTEM', 'LIGHT', 'DARK'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChapterProgress(data) {
+      return data.chapterId is string && data.chapterId.size() >= 1 && data.chapterId.size() <= 128 &&
+        data.subjectId is string && data.subjectId.size() >= 1 && data.subjectId.size() <= 128 &&
+        data.completed is bool &&
+        data.masteryPercent is int && data.masteryPercent >= 0 && data.masteryPercent <= 100 &&
+        data.timeSpentMinutes is int && data.timeSpentMinutes >= 0 && data.timeSpentMinutes <= 10000 &&
+        (!('completedAt' in data) || isValidTimestamp(data.completedAt)) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBookmark(data) {
+      return data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+        data.targetType in ['CHAPTER', 'NOTE'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 80 &&
+        data.classLevel is int && data.classLevel >= 1 && data.classLevel <= 12 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidQuizAttempt(data) {
+      return data.quizId is string && data.quizId.size() >= 1 && data.quizId.size() <= 128 &&
+        data.quizTitle is string && data.quizTitle.size() >= 1 && data.quizTitle.size() <= 160 &&
+        data.subjectId is string && data.subjectId.size() >= 1 && data.subjectId.size() <= 128 &&
+        data.score is int && data.score >= 0 && data.score <= 500 &&
+        data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 500 &&
+        data.score <= data.totalQuestions &&
+        data.timeTakenSeconds is int && data.timeTakenSeconds >= 0 && data.timeTakenSeconds <= 36000 &&
+        data.passed is bool &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidStudyActivity(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.activityType in ['CHAPTER', 'QUIZ', 'NOTE', 'TUTOR'] &&
+        data.minutesSpent is int && data.minutesSpent >= 0 && data.minutesSpent <= 600 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidTutorMessage(data) {
+      return data.role in ['user', 'model'] &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 12000 &&
+        data.language in ['en', 'hi'] &&
+        (!('subjectContext' in data) || (data.subjectContext is string && data.subjectContext.size() <= 120)) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidBoard(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        data.code is string && data.code.size() >= 2 && data.code.size() <= 24 &&
+        data.description is string && data.description.size() <= 400 &&
+        data.region is string && data.region.size() >= 2 && data.region.size() <= 80 &&
+        (!('officialUrl' in data) || isValidHttpsUrl(data.officialUrl)) &&
+        data.verified is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSubject(data) {
+      return data.boardId is string && data.boardId.size() >= 1 && data.boardId.size() <= 64 &&
+        data.classLevel is int && data.classLevel >= 1 && data.classLevel <= 12 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        data.code is string && data.code.size() >= 1 && data.code.size() <= 32 &&
+        data.stream is string && data.stream.size() >= 2 && data.stream.size() <= 40 &&
+        data.accentHex is string && data.accentHex.matches('^#[0-9A-Fa-f]{6}$') &&
+        data.chapterCount is int && data.chapterCount >= 0 && data.chapterCount <= 200 &&
+        data.verified is bool &&
+        (!('syllabusNote' in data) || (data.syllabusNote is string && data.syllabusNote.size() <= 400)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChapter(data) {
+      return data.subjectId is string && data.subjectId.size() >= 1 && data.subjectId.size() <= 128 &&
+        data.boardId is string && data.boardId.size() >= 1 && data.boardId.size() <= 64 &&
+        data.classLevel is int && data.classLevel >= 1 && data.classLevel <= 12 &&
+        data.chapterNumber is int && data.chapterNumber >= 1 && data.chapterNumber <= 200 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+        data.summary is string && data.summary.size() <= 2000 &&
+        (!('topics' in data) || (data.topics is list && data.topics.size() <= 30 && (data.topics.size() == 0 || data.topics[0] is string))) &&
+        (!('definitionsAndFormulas' in data) || (data.definitionsAndFormulas is list && data.definitionsAndFormulas.size() <= 30 && (data.definitionsAndFormulas.size() == 0 || data.definitionsAndFormulas[0] is string))) &&
+        (!('detailedNotes' in data) || (data.detailedNotes is string && data.detailedNotes.size() <= 20000)) &&
+        (!('solvedExamples' in data) || (data.solvedExamples is string && data.solvedExamples.size() <= 12000)) &&
+        (!('importantQuestions' in data) || (data.importantQuestions is list && data.importantQuestions.size() <= 25 && (data.importantQuestions.size() == 0 || data.importantQuestions[0] is string))) &&
+        (!('revisionNotes' in data) || (data.revisionNotes is string && data.revisionNotes.size() <= 8000)) &&
+        (!('pdfUrl' in data) || isValidHttpsUrl(data.pdfUrl)) &&
+        (!('pdfTitle' in data) || (data.pdfTitle is string && data.pdfTitle.size() <= 160)) &&
+        data.contentStatus in ['OFFICIAL_SYLLABUS', 'SAMPLE_CONTENT'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidQuiz(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+        data.boardId is string && data.boardId.size() >= 1 && data.boardId.size() <= 64 &&
+        data.classLevel is int && data.classLevel >= 1 && data.classLevel <= 12 &&
+        data.subjectId is string && data.subjectId.size() >= 1 && data.subjectId.size() <= 128 &&
+        (!('chapterId' in data) || (data.chapterId is string && data.chapterId.size() <= 128)) &&
+        data.quizType in ['CHAPTER_QUIZ', 'MOCK_TEST', 'PYQ'] &&
+        data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 180 &&
+        data.questionCount is int && data.questionCount >= 0 && data.questionCount <= 200 &&
+        data.contentStatus in ['OFFICIAL_SYLLABUS', 'SAMPLE_CONTENT'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidQuizQuestion(data) {
+      return data.prompt is string && data.prompt.size() >= 3 && data.prompt.size() <= 1200 &&
+        data.options is list && data.options.size() == 4 && data.options[0] is string &&
+        data.correctIndex is int && data.correctIndex >= 0 && data.correctIndex <= 3 &&
+        data.explanation is string && data.explanation.size() <= 2000 &&
+        data.difficulty in ['EASY', 'MEDIUM', 'HARD'] &&
+        data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 500 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // ---- Student Private Profile & Subcollections (Strictly Owner-Only) ----
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidStudentProfile(incoming(), userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'boardId', 'classLevel', 'medium', 'dailyGoalMinutes', 'streakDays', 'darkThemeMode', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'boardId', 'classLevel', 'medium', 'selectedSubjectIds', 'dailyGoalMinutes', 'streakDays', 'darkThemeMode', 'createdAt', 'updatedAt']);
+
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidStudentProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'boardId', 'classLevel', 'medium', 'selectedSubjectIds', 'dailyGoalMinutes', 'streakDays', 'darkThemeMode', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /progress/{chapterId} {
+        allow get: if isValidId(userId) && isValidId(chapterId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(chapterId) &&
+          isOwner(userId) &&
+          isValidChapterProgress(incoming()) &&
+          incoming().keys().hasAll(['chapterId', 'subjectId', 'completed', 'masteryPercent', 'timeSpentMinutes', 'updatedAt']) &&
+          incoming().keys().hasOnly(['chapterId', 'subjectId', 'completed', 'masteryPercent', 'timeSpentMinutes', 'completedAt', 'updatedAt']);
+
+        allow update: if isValidId(userId) && isValidId(chapterId) &&
+          isOwner(userId) &&
+          isValidChapterProgress(incoming()) &&
+          incoming().chapterId == existing().chapterId &&
+          incoming().subjectId == existing().subjectId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'masteryPercent', 'timeSpentMinutes', 'completedAt', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(chapterId) && isOwner(userId);
+      }
+
+      match /bookmarks/{bookmarkId} {
+        allow get: if isValidId(userId) && isValidId(bookmarkId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(bookmarkId) &&
+          isOwner(userId) &&
+          isValidBookmark(incoming()) &&
+          incoming().keys().hasAll(['targetId', 'targetType', 'title', 'subjectName', 'classLevel', 'createdAt']) &&
+          incoming().keys().hasOnly(['targetId', 'targetType', 'title', 'subjectName', 'classLevel', 'createdAt']);
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(bookmarkId) && isOwner(userId);
+      }
+
+      match /quiz_attempts/{attemptId} {
+        allow get: if isValidId(userId) && isValidId(attemptId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(attemptId) &&
+          isOwner(userId) &&
+          isValidQuizAttempt(incoming()) &&
+          incoming().keys().hasAll(['quizId', 'quizTitle', 'subjectId', 'score', 'totalQuestions', 'timeTakenSeconds', 'passed', 'createdAt']) &&
+          incoming().keys().hasOnly(['quizId', 'quizTitle', 'subjectId', 'score', 'totalQuestions', 'timeTakenSeconds', 'passed', 'createdAt']);
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(attemptId) && isOwner(userId);
+      }
+
+      match /study_activity/{activityId} {
+        allow get: if isValidId(userId) && isValidId(activityId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(activityId) &&
+          isOwner(userId) &&
+          isValidStudyActivity(incoming()) &&
+          incoming().keys().hasAll(['title', 'activityType', 'minutesSpent', 'createdAt']) &&
+          incoming().keys().hasOnly(['title', 'activityType', 'minutesSpent', 'createdAt']);
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(activityId) && isOwner(userId);
+      }
+
+      match /tutor_messages/{messageId} {
+        allow get: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(messageId) &&
+          isOwner(userId) &&
+          isValidTutorMessage(incoming()) &&
+          incoming().keys().hasAll(['role', 'text', 'language', 'createdAt']) &&
+          incoming().keys().hasOnly(['role', 'text', 'language', 'subjectContext', 'createdAt']);
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+      }
+    }
+
+    // ---- Shared Curriculum Catalog (Read: Authenticated Students | Write: Admin Only) ----
+
+    match /boards/{boardId} {
+      allow get: if isValidId(boardId) && isSignedIn();
+      allow list: if isSignedIn();
+
+      allow create: if isValidId(boardId) &&
+        isAdmin() &&
+        isValidBoard(incoming()) &&
+        incoming().keys().hasAll(['name', 'code', 'description', 'region', 'verified', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['name', 'code', 'description', 'region', 'officialUrl', 'verified', 'createdAt', 'updatedAt']);
+
+      allow update: if isValidId(boardId) &&
+        isAdmin() &&
+        isValidBoard(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'code', 'description', 'region', 'officialUrl', 'verified', 'updatedAt']);
+
+      allow delete: if isValidId(boardId) && isAdmin();
+    }
+
+    match /subjects/{subjectId} {
+      allow get: if isValidId(subjectId) && isSignedIn();
+      allow list: if isSignedIn();
+
+      allow create: if isValidId(subjectId) &&
+        isAdmin() &&
+        isValidSubject(incoming()) &&
+        incoming().keys().hasAll(['boardId', 'classLevel', 'name', 'code', 'stream', 'accentHex', 'chapterCount', 'verified', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['boardId', 'classLevel', 'name', 'code', 'stream', 'accentHex', 'chapterCount', 'verified', 'syllabusNote', 'createdAt', 'updatedAt']);
+
+      allow update: if isValidId(subjectId) &&
+        isAdmin() &&
+        isValidSubject(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['boardId', 'classLevel', 'name', 'code', 'stream', 'accentHex', 'chapterCount', 'verified', 'syllabusNote', 'updatedAt']);
+
+      allow delete: if isValidId(subjectId) && isAdmin();
+    }
+
+    match /chapters/{chapterId} {
+      allow get: if isValidId(chapterId) && isSignedIn();
+      allow list: if isSignedIn();
+
+      allow create: if isValidId(chapterId) &&
+        isAdmin() &&
+        isValidChapter(incoming()) &&
+        incoming().keys().hasAll(['subjectId', 'boardId', 'classLevel', 'chapterNumber', 'title', 'summary', 'contentStatus', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['subjectId', 'boardId', 'classLevel', 'chapterNumber', 'title', 'summary', 'topics', 'definitionsAndFormulas', 'detailedNotes', 'solvedExamples', 'importantQuestions', 'revisionNotes', 'pdfUrl', 'pdfTitle', 'contentStatus', 'createdAt', 'updatedAt']);
+
+      allow update: if isValidId(chapterId) &&
+        isAdmin() &&
+        isValidChapter(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['subjectId', 'boardId', 'classLevel', 'chapterNumber', 'title', 'summary', 'topics', 'definitionsAndFormulas', 'detailedNotes', 'solvedExamples', 'importantQuestions', 'revisionNotes', 'pdfUrl', 'pdfTitle', 'contentStatus', 'updatedAt']);
+
+      allow delete: if isValidId(chapterId) && isAdmin();
+    }
+
+    match /quizzes/{quizId} {
+      allow get: if isValidId(quizId) && isSignedIn();
+      allow list: if isSignedIn();
+
+      allow create: if isValidId(quizId) &&
+        isAdmin() &&
+        isValidQuiz(incoming()) &&
+        incoming().keys().hasAll(['title', 'boardId', 'classLevel', 'subjectId', 'quizType', 'durationMinutes', 'questionCount', 'contentStatus', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'boardId', 'classLevel', 'subjectId', 'chapterId', 'quizType', 'durationMinutes', 'questionCount', 'contentStatus', 'createdAt', 'updatedAt']);
+
+      allow update: if isValidId(quizId) &&
+        isAdmin() &&
+        isValidQuiz(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'boardId', 'classLevel', 'subjectId', 'chapterId', 'quizType', 'durationMinutes', 'questionCount', 'contentStatus', 'updatedAt']);
+
+      allow delete: if isValidId(quizId) && isAdmin();
+
+      match /questions/{questionId} {
+        allow get: if isValidId(quizId) && isValidId(questionId) && isSignedIn();
+        allow list: if isSignedIn();
+
+        allow create: if isValidId(quizId) && isValidId(questionId) &&
+          isAdmin() &&
+          isValidQuizQuestion(incoming()) &&
+          incoming().keys().hasAll(['prompt', 'options', 'correctIndex', 'explanation', 'difficulty', 'orderIndex', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['prompt', 'options', 'correctIndex', 'explanation', 'difficulty', 'orderIndex', 'createdAt', 'updatedAt']);
+
+        allow update: if isValidId(quizId) && isValidId(questionId) &&
+          isAdmin() &&
+          isValidQuizQuestion(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['prompt', 'options', 'correctIndex', 'explanation', 'difficulty', 'orderIndex', 'updatedAt']);
+
+        allow delete: if isValidId(quizId) && isValidId(questionId) && isAdmin();
+      }
+    }
+
+    // ---- Admin Registry ----
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(uid) && isAdmin() &&
+        (request.method == 'delete' || (
+          incoming().email is string && incoming().email.size() <= 120 &&
+          isValidTimestamp(incoming().createdAt) &&
+          incoming().keys().hasOnly(['email', 'createdAt'])
+        ));
+    }
+  }
+}

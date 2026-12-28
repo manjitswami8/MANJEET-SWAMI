@@ -1,0 +1,249 @@
+{
+  "entities": {
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Authenticated student profile, academic selections, and study goals.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the student." },
+        "displayName": { "type": "string", "description": "Student display name." },
+        "email": { "type": "string", "description": "Verified account email (private to owner)." },
+        "boardId": { "type": "string", "description": "Selected education board ID (e.g. cbse, icse, rbse, up_board, state_other)." },
+        "classLevel": { "type": "integer", "description": "Selected class from 1 to 12." },
+        "medium": { "type": "string", "enum": ["English", "Hindi", "Bilingual"] },
+        "selectedSubjectIds": { "type": "array", "description": "Bounded list of selected subject IDs (max 20)." },
+        "dailyGoalMinutes": { "type": "integer", "description": "Daily study goal in minutes (10-480)." },
+        "streakDays": { "type": "integer", "description": "Current consecutive study days streak." },
+        "darkThemeMode": { "type": "string", "enum": ["SYSTEM", "LIGHT", "DARK"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "boardId", "classLevel", "medium", "dailyGoalMinutes", "streakDays", "darkThemeMode", "createdAt", "updatedAt"]
+    },
+    "ChapterProgress": {
+      "title": "ChapterProgress",
+      "description": "Per-chapter completion and mastery record for a student.",
+      "type": "object",
+      "properties": {
+        "chapterId": { "type": "string" },
+        "subjectId": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "masteryPercent": { "type": "integer" },
+        "timeSpentMinutes": { "type": "integer" },
+        "completedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["chapterId", "subjectId", "completed", "masteryPercent", "timeSpentMinutes", "updatedAt"]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "Saved chapter or note bookmark for quick revision.",
+      "type": "object",
+      "properties": {
+        "targetId": { "type": "string" },
+        "targetType": { "type": "string", "enum": ["CHAPTER", "NOTE"] },
+        "title": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "classLevel": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["targetId", "targetType", "title", "subjectName", "classLevel", "createdAt"]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Recorded score and timing for a chapter quiz or mock test.",
+      "type": "object",
+      "properties": {
+        "quizId": { "type": "string" },
+        "quizTitle": { "type": "string" },
+        "subjectId": { "type": "string" },
+        "score": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "timeTakenSeconds": { "type": "integer" },
+        "passed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["quizId", "quizTitle", "subjectId", "score", "totalQuestions", "timeTakenSeconds", "passed", "createdAt"]
+    },
+    "StudyActivity": {
+      "title": "StudyActivity",
+      "description": "Recent student learning activity log for dashboard and daily goals.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "activityType": { "type": "string", "enum": ["CHAPTER", "QUIZ", "NOTE", "TUTOR"] },
+        "minutesSpent": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "activityType", "minutesSpent", "createdAt"]
+    },
+    "TutorMessage": {
+      "title": "TutorMessage",
+      "description": "AI Study Tutor conversation message persisted privately per student.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["user", "model"] },
+        "text": { "type": "string" },
+        "language": { "type": "string", "enum": ["en", "hi"] },
+        "subjectContext": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["role", "text", "language", "createdAt"]
+    },
+    "EducationBoard": {
+      "title": "EducationBoard",
+      "description": "Dynamic education board catalog record managed by admins.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "code": { "type": "string" },
+        "description": { "type": "string" },
+        "region": { "type": "string" },
+        "officialUrl": { "type": "string" },
+        "verified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "code", "description", "region", "verified", "createdAt", "updatedAt"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Curriculum subject for a specific board and class (1-12).",
+      "type": "object",
+      "properties": {
+        "boardId": { "type": "string" },
+        "classLevel": { "type": "integer" },
+        "name": { "type": "string" },
+        "code": { "type": "string" },
+        "stream": { "type": "string" },
+        "accentHex": { "type": "string" },
+        "chapterCount": { "type": "integer" },
+        "verified": { "type": "boolean" },
+        "syllabusNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["boardId", "classLevel", "name", "code", "stream", "accentHex", "chapterCount", "verified", "createdAt", "updatedAt"]
+    },
+    "Chapter": {
+      "title": "Chapter",
+      "description": "Dynamic chapter syllabus, notes, formulas, solved examples, and PDF material link.",
+      "type": "object",
+      "properties": {
+        "subjectId": { "type": "string" },
+        "boardId": { "type": "string" },
+        "classLevel": { "type": "integer" },
+        "chapterNumber": { "type": "integer" },
+        "title": { "type": "string" },
+        "summary": { "type": "string" },
+        "topics": { "type": "array" },
+        "definitionsAndFormulas": { "type": "array" },
+        "detailedNotes": { "type": "string" },
+        "solvedExamples": { "type": "string" },
+        "importantQuestions": { "type": "array" },
+        "revisionNotes": { "type": "string" },
+        "pdfUrl": { "type": "string" },
+        "pdfTitle": { "type": "string" },
+        "contentStatus": { "type": "string", "enum": ["OFFICIAL_SYLLABUS", "SAMPLE_CONTENT"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subjectId", "boardId", "classLevel", "chapterNumber", "title", "summary", "contentStatus", "createdAt", "updatedAt"]
+    },
+    "Quiz": {
+      "title": "Quiz",
+      "description": "Chapter quiz, mock test, or previous-year question set metadata.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "boardId": { "type": "string" },
+        "classLevel": { "type": "integer" },
+        "subjectId": { "type": "string" },
+        "chapterId": { "type": "string" },
+        "quizType": { "type": "string", "enum": ["CHAPTER_QUIZ", "MOCK_TEST", "PYQ"] },
+        "durationMinutes": { "type": "integer" },
+        "questionCount": { "type": "integer" },
+        "contentStatus": { "type": "string", "enum": ["OFFICIAL_SYLLABUS", "SAMPLE_CONTENT"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "boardId", "classLevel", "subjectId", "quizType", "durationMinutes", "questionCount", "contentStatus", "createdAt", "updatedAt"]
+    },
+    "QuizQuestion": {
+      "title": "QuizQuestion",
+      "description": "Individual MCQ question inside a quiz.",
+      "type": "object",
+      "properties": {
+        "prompt": { "type": "string" },
+        "options": { "type": "array" },
+        "correctIndex": { "type": "integer" },
+        "explanation": { "type": "string" },
+        "difficulty": { "type": "string", "enum": ["EASY", "MEDIUM", "HARD"] },
+        "orderIndex": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["prompt", "options", "correctIndex", "explanation", "difficulty", "orderIndex", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator UID registry entry.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Private student profile and preferences."
+    },
+    "/users/{userId}/progress/{chapterId}": {
+      "schema": { "$ref": "#/entities/ChapterProgress" },
+      "description": "Student chapter mastery progress."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "Student saved bookmarks."
+    },
+    "/users/{userId}/quiz_attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAttempt" },
+      "description": "Student quiz and mock test attempt logs."
+    },
+    "/users/{userId}/study_activity/{activityId}": {
+      "schema": { "$ref": "#/entities/StudyActivity" },
+      "description": "Student recent study activity log."
+    },
+    "/users/{userId}/tutor_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/TutorMessage" },
+      "description": "Student AI Tutor private chat history."
+    },
+    "/boards/{boardId}": {
+      "schema": { "$ref": "#/entities/EducationBoard" },
+      "description": "Education boards managed dynamically by admins."
+    },
+    "/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "Subjects for Class 1-12 managed dynamically by admins."
+    },
+    "/chapters/{chapterId}": {
+      "schema": { "$ref": "#/entities/Chapter" },
+      "description": "Chapter syllabus, notes, formulas, and PDF links managed by admins."
+    },
+    "/quizzes/{quizId}": {
+      "schema": { "$ref": "#/entities/Quiz" },
+      "description": "Quizzes, mock tests, and PYQs managed by admins."
+    },
+    "/quizzes/{quizId}/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/QuizQuestion" },
+      "description": "Individual MCQ questions within a quiz."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role assignment documents."
+    }
+  }
+}

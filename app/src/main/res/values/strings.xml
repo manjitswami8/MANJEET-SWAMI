@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">EduSphere</string>
+    <string name="tagline">Smart Learning Platform</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_learn">Learn</string>
+    <string name="nav_practice">Practice</string>
+    <string name="nav_tutor">AI Tutor</string>
+    <string name="nav_profile">Profile</string>
+    <string name="badge_official">Official Syllabus</string>
+    <string name="badge_sample">Sample Practice</string>
+</resources>
