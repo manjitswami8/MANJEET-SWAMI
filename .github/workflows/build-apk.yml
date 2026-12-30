@@ -50,13 +50,15 @@ jobs:
           fi
 
       - name: Ensure Android SDK Platform 37
+        shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
           SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           if [ -z "$SDK_DIR" ] || [ ! -d "$SDK_DIR" ]; then
             echo "Android SDK directory not set; continuing with Gradle defaults."
             exit 0
           fi
+          echo "Using Android SDK directory: $SDK_DIR"
 
           SDKMANAGER=""
           if command -v sdkmanager >/dev/null 2>&1; then
@@ -65,11 +67,20 @@ jobs:
             SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
           fi
 
-          if [ -n "$SDKMANAGER" ]; then
-            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-            if [ ! -d "$SDK_DIR/platforms/android-37.0" ] || [ ! -d "$SDK_DIR/build-tools/37.0.0" ]; then
-              "$SDKMANAGER" "platforms;android-37.0" "build-tools;37.0.0"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found; continuing with Gradle defaults."
+            exit 0
+          fi
+
+          yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses >/dev/null 2>&1 || true
+
+          if [ ! -d "$SDK_DIR/platforms/android-37.0" ] || [ ! -d "$SDK_DIR/build-tools/37.0.0" ]; then
+            echo "Installing Android SDK Platform 37 and Build-Tools 37.0.0..."
+            if ! (yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --install "platforms;android-37.0" "build-tools;37.0.0"); then
+              echo "::warning::sdkmanager could not install SDK 37 packages directly; retrying after continuing to Gradle."
             fi
+          else
+            echo "Android SDK Platform 37 and Build-Tools 37.0.0 are already installed."
           fi
 
       - name: Set up Gradle 9.3.1
